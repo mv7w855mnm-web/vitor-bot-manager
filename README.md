@@ -22,3 +22,11 @@ No Windows, abra Sideloadly, selecione o iPhone e IPA, autentique sua Apple ID p
 Abra VitorBotManager.xcodeproj em Xcode ou execute o workflow. Para usar no seu próprio iPhone via Xcode, configure a sua equipe e assinatura no target.
 
 O código não possui credenciais. As configurações reais de hospedagem são inseridas no dispositivo. Nenhum bot existente foi alterado.
+
+## Versão 1.1 — 23/12/2026
+- FadeHost: em Bots > +, escolha FadeHost, autorize pelo painel (ou informe um token AI access existente), busque os servidores e selecione o seu. O app usa as rotas do CLI oficial 0.1.4. Limites e métricas não disponibilizados permanecem sem valor. Somente leitura é padrão; comandos de energia sempre pedem confirmação e dependem do escopo autorizado.
+- Wispbyte: selecione Wispbyte e salve o acesso ao painel oficial; o app não inventa status. A API antiga Pterodactyl foi desativada. O OAuth MCP rejeitou o callback nativo; o token pessoal separado exige Premium. Nenhum servidor foi alterado. Se já existir monitor HTTPS próprio, pode ser configurado com chave dedicada, sem credenciais do painel.
+- Contrato opcional do monitor: GET HTTPS, Authorization: Bearer CHAVE_DO_MONITOR, JSON `{"state":"running","ramMB":195,"cpuPercent":12,"uptimeSeconds":12345}`. Estados: running, offline, starting, stopping, unknown. Métricas opcionais. Não expose informações sem autenticação, não utilize token do Discord. Não foi instalado um monitor na Wispbyte.
+- Personalização: abra detalhes de um bot real > Personalizar bot. A foto reduzida fica local.
+- Atualizações: Ajustes > Atualizações. Lê update.json da branch updates, com intervalo limitado entre 20 e 120 segundos, mensagem opcional e versão. Não baixa código para execução. Novo binário exige assinatura e reinstalação por cima, com o mesmo bundle ID e conta Apple para tentar preservar os dados. O arquivo 1.0 e a branch main permanecem preservados.
+- Build Linux: ipeddle 0.1.0, Swift 6.4.1, SDK iOS 18.6 e libtool Darwin 1.1.0. Execute `ipeddle build . --inspect` em ambiente já preparado, com libtool no PATH.

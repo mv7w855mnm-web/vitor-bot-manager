@@ -24,6 +24,13 @@ enum BotState: String, Codable {
     }
 }
 
+enum Hosting: String, Codable, CaseIterable, Identifiable {
+    case fadehost, wispbyte, pterodactyl
+    var id: String { rawValue }
+    var title: String {
+        switch self { case .fadehost: return "FadeHost"; case .wispbyte: return "Wispbyte"; case .pterodactyl: return "Pterodactyl" }
+    }
+}
 struct Bot: Identifiable, Codable, Hashable {
     var id = UUID()
     var name: String
@@ -34,6 +41,14 @@ struct Bot: Identifiable, Codable, Hashable {
     var reconnectCommand: String = ""
     var icon: String = "server.rack"
     var isDemo: Bool = false
+    var provider: Hosting? = nil
+    var photo: Data? = nil
+    var readOnly: Bool? = nil
+    var monitorURL: String? = nil
+    var hosting: Hosting { provider ?? .pterodactyl }
+    var canPower: Bool { isDemo || (hosting != .wispbyte && readOnly != true) }
+    var canConsole: Bool { isDemo || hosting != .wispbyte }
+    var isPanelOnly: Bool { !isDemo && hosting == .wispbyte && (monitorURL ?? "").isEmpty }
     static let demo = [
         Bot(name: "gaby", panel: "Demonstração", serverID: "", ramLimit: 1024, cpuLimit: 100, icon: "headphones", isDemo: true),
         Bot(name: "AFK-02", panel: "Demonstração", serverID: "", ramLimit: 1024, cpuLimit: 100, icon: "waveform", isDemo: true)
@@ -83,9 +98,10 @@ struct Event: Identifiable {
 }
 
 enum AppError: LocalizedError {
-    case invalidPanel, invalidID, invalidLimits, missingToken, keychain, badResponse(Int), badData, insecureSocket
+    case unsupported, invalidPanel, invalidID, invalidLimits, missingToken, keychain, badResponse(Int), badData, insecureSocket
     var errorDescription: String? {
         switch self {
+        case .unsupported: return "Função indisponível nesta conexão. Use o painel oficial."
         case .invalidPanel: return "Informe o endereço HTTPS do painel, sem caminho, usuário ou senha."
         case .invalidID: return "Identificador do servidor inválido."
         case .invalidLimits: return "Informe limites numéricos de RAM e CPU."

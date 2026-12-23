@@ -42,14 +42,26 @@ import UserNotifications
     }
     func add(_ bot: Bot, token: String) async throws {
         // Confirm access before saving; never use an unverified credential later.
-        let api = try PanelAPI(bot: bot, token: token)
-        let snap = try await api.resources()
-        try Vault.save(token, id: bot.id)
+        let snap = try await fetch(bot, token: token)
+        if !bot.isPanelOnly { try Vault.save(token, id: bot.id) }
         bots.append(bot)
         live[bot.id] = snap
         persist()
         demoMode = false
         record(bot, "Painel conectado")
+    }
+    private func fetch(_ bot: Bot, token: String? = nil) async throws -> Snapshot {
+        switch bot.hosting {
+        case .fadehost: return try await FadeAPI.detail(bot, token: token)
+        case .wispbyte: return try await MonitorAPI.status(bot, token: token)
+        case .pterodactyl: return try await PanelAPI(bot: bot, token: token).resources()
+        }
+    }
+    func personalize(_ bot: Bot, name: String, photo: Data?) {
+        guard let index = bots.firstIndex(where: { $0.id == bot.id }), !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        bots[index].name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+        bots[index].photo = photo
+        persist()
     }
     func remove(_ bot: Bot) {
         guard !bot.isDemo, !busy.contains(bot.id) else { return }
@@ -67,7 +79,7 @@ import UserNotifications
             guard !Task.isCancelled else { return }
             let old = snapshot(bot)
             do {
-                let snap = try await PanelAPI(bot: bot).resources()
+                let snap = try await fetch(bot)
                 guard bots.contains(where: { $0.id == bot.id }), !busy.contains(bot.id) else { continue }
                 live[bot.id] = snap
                 if old.checked != nil && old.state != snap.state {
@@ -88,7 +100,7 @@ import UserNotifications
         }
     }
     func power(_ bot: Bot, _ signal: Power) async {
-        guard !busy.contains(bot.id) else { return }
+        guard bot.canPower, !busy.contains(bot.id) else { return }
         busy.insert(bot.id)
         defer { busy.remove(bot.id) }
         if bot.isDemo {
@@ -103,16 +115,16 @@ import UserNotifications
             return
         }
         do {
-            try await PanelAPI(bot: bot).power(signal)
+            if bot.hosting == .fadehost { try await FadeAPI.power(bot, signal) } else { try await PanelAPI(bot: bot).power(signal) }
             record(bot, "Comando enviado: \(signal.label)")
             live[bot.id] = Snapshot(state: signal == .stop ? .stopping : .starting, checked: Date(), detail: "Aguardando confirmação do painel")
             try? await Task.sleep(nanoseconds: 2_000_000_000)
-            do { live[bot.id] = try await PanelAPI(bot: bot).resources() }
+            do { live[bot.id] = try await fetch(bot) }
             catch { live[bot.id] = Snapshot(state: .unknown, detail: "Comando enviado; atualização indisponível.") }
         } catch { self.error = error.localizedDescription }
     }
     func reconnect(_ bot: Bot) async {
-        guard !busy.contains(bot.id), !bot.isDemo, !bot.reconnectCommand.isEmpty else { return }
+        guard bot.hosting == .pterodactyl, bot.canPower, !busy.contains(bot.id), !bot.isDemo, !bot.reconnectCommand.isEmpty else { return }
         busy.insert(bot.id)
         defer { busy.remove(bot.id) }
         do {

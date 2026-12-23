@@ -1,0 +1,7 @@
+{
+  "version": "1.1",
+  "file": "VitorBotManager-1.1.ipa",
+  "notes": "FadeHost: conexão pelo painel, consulta de servidores, estado, RAM quando fornecida, console e comandos autorizados. Wispbyte: acesso ao painel oficial e monitor HTTPS opcional, sem automação de conta. Personalização de nome e foto, verificação de versões e ajustes remotos não sensíveis.",
+  "refreshSeconds": 30,
+  "announcement": ""
+}

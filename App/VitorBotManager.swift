@@ -65,6 +65,7 @@ struct Dashboard: View {
     @State private var tab = Tab.home
     @State private var sheet: ScreenSheet?
     @State private var confirmation: Confirmation?
+    @StateObject private var updater = UpdateService()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -121,9 +122,10 @@ struct Dashboard: View {
         } message: { Text(store.error ?? "") }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
+            if updater.lastChecked == nil { await updater.check() }
             while !Task.isCancelled {
                 await store.refresh()
-                do { try await Task.sleep(nanoseconds: 20_000_000_000) } catch { break }
+                do { try await Task.sleep(nanoseconds: UInt64(updater.refreshSeconds) * 1_000_000_000) } catch { break }
             }
         }
     }
@@ -168,6 +170,9 @@ struct Dashboard: View {
                         .background(Palette.green.opacity(0.095), in: RoundedRectangle(cornerRadius: 12))
                 }
             }
+            if let announcement = updater.announcement, !announcement.isEmpty {
+                Text(announcement).font(.footnote).foregroundStyle(Palette.secondary).padding(12).frame(maxWidth: .infinity, alignment: .leading).panel()
+            }
             HStack(spacing: 12) {
                 SummaryTile(icon: "server.rack", count: store.online, label: "Online", active: true)
                 SummaryTile(icon: "wifi.slash", count: store.offline, label: "Offline", active: false)
@@ -185,6 +190,7 @@ struct Dashboard: View {
                             Avatar(bot: bot)
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(bot.name).font(.headline)
+                                if !bot.isDemo { Text(bot.hosting.title).font(.caption).foregroundStyle(Palette.secondary) }
                                 StatusLabel(state: store.snapshot(bot).state)
                             }
                             Spacer()
@@ -242,9 +248,12 @@ struct Dashboard: View {
                             ActionTile(label: action.label, symbol: action.symbol, color: action.color) {
                                 confirmation = Confirmation(bot: bot, action: action)
                             }
-                            .disabled(store.busy.contains(bot.id) || (action == .start && store.snapshot(bot).state == .running) || (action != .start && store.snapshot(bot).state == .offline))
+                            .disabled(!bot.canPower || store.busy.contains(bot.id) || (action == .start && store.snapshot(bot).state == .running) || (action != .start && store.snapshot(bot).state == .offline))
                         }
-                        ActionTile(label: "Logs", symbol: "doc.text", color: Palette.secondary) { sheet = .console(bot) }
+                        ActionTile(label: "Logs", symbol: "doc.text", color: Palette.secondary) { sheet = .console(bot) }.disabled(!bot.canConsole)
+                    }
+                    if !bot.isDemo && bot.hosting == .wispbyte {
+                        Link("Abrir painel Wispbyte", destination: URL(string: "https://wispbyte.com/client")!).font(.subheadline)
                     }
                     if let message = store.snapshot(bot).detail {
                         Text(message).font(.caption).foregroundStyle(Palette.secondary)
@@ -270,7 +279,7 @@ struct Dashboard: View {
         Group {
             SectionTitle("Logs", large: true)
             Text("Selecione um bot para abrir o console.").foregroundStyle(Palette.secondary).font(.subheadline)
-            ForEach(store.visibleBots) { bot in
+            ForEach(store.visibleBots.filter { $0.canConsole }) { bot in
                 Button { sheet = .console(bot) } label: {
                     HStack(spacing: 12) {
                         Avatar(bot: bot)
@@ -307,7 +316,25 @@ struct Dashboard: View {
                 }
                 Text("As chaves são armazenadas no Chaves do iPhone. Nenhuma chave do Discord é solicitada.").font(.caption).foregroundStyle(Palette.secondary)
             }.padding(16).panel()
-            Text("Versão 1.0 • iOS 16 ou superior").font(.caption).foregroundStyle(Palette.secondary)
+            VStack(alignment: .leading, spacing: 12) {
+                SectionTitle("Atualizações")
+                Text("Versão instalada: \(UpdateService.currentVersion)").foregroundStyle(Palette.secondary)
+                Button { Task { await updater.check() } } label: {
+                    Label(updater.checking ? "Verificando…" : "Verificar atualizações", systemImage: "arrow.triangle.2.circlepath")
+                }.disabled(updater.checking)
+                Text(updater.status).font(.caption).foregroundStyle(Palette.secondary)
+                if let manifest = updater.manifest {
+                    Text("Versão disponível: \(manifest.version)").font(.headline)
+                    Text(manifest.notes).font(.subheadline)
+                    if updater.hasUpdate, let url = updater.downloadURL {
+                        Link(destination: url) { Label("Baixar novo IPA", systemImage: "arrow.down.circle").frame(minHeight: 44) }
+                        Text("A instalação requer assinatura pelo Sideloadly ou ferramenta compatível.").font(.caption)
+                    }
+                }
+                Link("Histórico de versões no GitHub", destination: URL(string: "https://github.com/mv7w855mnm-web/vitor-bot-manager/tree/updates")!)
+                Text("Intervalo de monitoramento: \(updater.refreshSeconds)s").font(.caption)
+            }.padding(16).panel()
+            Text("iOS 16 ou superior").font(.caption).foregroundStyle(Palette.secondary)
         }
     }
     private var tabBar: some View {
@@ -345,10 +372,16 @@ struct SectionTitle: View {
 struct Avatar: View {
     let bot: Bot
     var body: some View {
-        Image(systemName: bot.icon).font(.system(size: 23, weight: .medium))
-            .foregroundStyle(bot.icon == "headphones" ? .white : Palette.blue)
-            .frame(width: 48, height: 48)
+        Group {
+            if let data = bot.photo, let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Image(systemName: bot.icon).font(.system(size: 23, weight: .medium))
+                    .foregroundStyle(bot.icon == "headphones" ? .white : Palette.blue)
+            }
+        }.frame(width: 48, height: 48)
             .background(bot.icon == "headphones" ? Color(red: 0.19, green: 0.23, blue: 0.31) : Palette.blue.opacity(0.13), in: Circle())
+            .clipShape(Circle())
             .overlay { Circle().strokeBorder(Palette.border, lineWidth: 1) }
             .accessibilityHidden(true)
     }
@@ -459,4 +492,44 @@ struct ActivityList: View {
 func formatTime(_ seconds: Int?) -> String {
     guard let seconds, seconds >= 0 else { return "—" }
     return "\(seconds / 3600)h \((seconds % 3600) / 60)m"
+}
+
+struct UpdateManifest: Codable {
+    let version: String
+    let notes: String
+    let file: String
+    let refreshSeconds: Int?
+    let announcement: String?
+}
+@MainActor final class UpdateService: ObservableObject {
+    static let currentVersion = "1.1"
+    static let manifestURL = URL(string: "https://raw.githubusercontent.com/mv7w855mnm-web/vitor-bot-manager/updates/update.json")!
+    @Published private(set) var manifest: UpdateManifest?
+    @Published private(set) var status = "Verificação pendente"
+    @Published private(set) var checking = false
+    @Published private(set) var lastChecked: Date?
+    var refreshSeconds: Int { min(120, max(20, manifest?.refreshSeconds ?? 20)) }
+    var announcement: String? { manifest?.announcement.map { String($0.prefix(300)) } }
+    var hasUpdate: Bool { manifest.map { Self.compare($0.version, Self.currentVersion) == .orderedDescending } ?? false }
+    var downloadURL: URL? {
+        guard let f = manifest?.file, f.range(of: "^VitorBotManager-[0-9]+(\\.[0-9]+){1,2}\\.ipa$", options: .regularExpression) != nil else { return nil }
+        return URL(string: "https://github.com/mv7w855mnm-web/vitor-bot-manager/raw/updates/" + f)
+    }
+    static func compare(_ lhs: String, _ rhs: String) -> ComparisonResult {
+        lhs.compare(rhs, options: .numeric)
+    }
+    func check() async {
+        guard !checking else { return }
+        checking = true; defer { checking = false; lastChecked = Date() }
+        do {
+            var req = URLRequest(url: Self.manifestURL); req.timeoutInterval = 12; req.cachePolicy = .reloadIgnoringLocalCacheData
+            let (data, response) = try await FadeAPI.session.data(for: req)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200, data.count < 32_000 else { throw AppError.badData }
+            let value = try JSONDecoder().decode(UpdateManifest.self, from: data)
+            guard value.version.range(of: "^[0-9]{1,4}(\\.[0-9]{1,4}){1,2}$", options: .regularExpression) != nil,
+                  value.file == "VitorBotManager-\(value.version).ipa", value.notes.count <= 4000 else { throw AppError.badData }
+            manifest = value
+            status = hasUpdate ? "Nova versão disponível" : "Você está atualizado"
+        } catch { status = "Não foi possível verificar agora. Tente novamente."; }
+    }
 }

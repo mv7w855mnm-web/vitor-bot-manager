@@ -1,0 +1,9 @@
+[app]
+product = "VitorBotManager"
+bundle-id = "com.vitor.botmanager"
+display-name = "Bot Manager"
+version = "1.1"
+build = "2"
+icon = "Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+info-plist = "LinuxPackaging.plist"
+device-family = ["iphone"]

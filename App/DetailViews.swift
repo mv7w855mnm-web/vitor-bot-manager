@@ -4,6 +4,8 @@ import Foundation
 struct AddBotView: View {
     @ObservedObject var store: BotStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var provider: Hosting = .fadehost
     @State private var name = ""
     @State private var panel = ""
     @State private var identifier = ""
@@ -11,69 +13,150 @@ struct AddBotView: View {
     @State private var ram = "1024"
     @State private var cpu = "100"
     @State private var command = ""
+    @State private var monitor = ""
+    @State private var readOnly = true
     @State private var loading = false
     @State private var error: String?
+    @State private var apps: [FadeAPI.AppInfo] = []
+    @State private var device: FadeAPI.Device?
+    @State private var authTask: Task<Void, Never>?
     var body: some View {
         NavigationStack {
             Form {
-                Section("Identificação") {
+                Section("Hospedagem") {
+                    Picker("Hospedagem", selection: $provider) {
+                        ForEach(Hosting.allCases) { Text($0.title).tag($0) }
+                    }.disabled(loading)
                     TextField("Nome do bot", text: $name)
-                    TextField("https://painel.exemplo.com", text: $panel).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("ID do servidor (ex. a1b2c3d4)", text: $identifier).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField("Chave da API Client", text: $token).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Text("Use a chave pessoal da API do painel, não o token do bot do Discord.").font(.footnote).foregroundStyle(Palette.secondary)
                 }
-                Section("Limites para o gráfico") {
-                    TextField("RAM (MB)", text: $ram).keyboardType(.decimalPad)
-                    TextField("CPU (%)", text: $cpu).keyboardType(.decimalPad)
+                if provider == .fadehost {
+                    Section("Conta FadeHost") {
+                        Button("Conectar pelo painel oficial") { connectFade() }.disabled(loading)
+                        if let device {
+                            Text("Código: \(device.code)").font(.headline.monospaced())
+                            Button("Abrir página de autorização") { openURL(device.verification_url) }
+                            Button("Cancelar autorização", role: .cancel) { authTask?.cancel(); authTask = nil; self.device = nil; loading = false }
+                        }
+                        SecureField("Token de acesso FadeHost (alternativo)", text: $token).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Button("Buscar meus servidores") { Task { await listFade() } }.disabled(loading || token.isEmpty)
+                        if !apps.isEmpty {
+                            Picker("Servidor", selection: $identifier) {
+                                Text("Selecione").tag("")
+                                ForEach(apps) { Text($0.name).tag($0.id) }
+                            }
+                            .onChange(of: identifier) { id in
+                                if let app = apps.first(where: { $0.id == id }) {
+                                    if name.isEmpty { name = app.name }
+                                    if let n = app.mem_limit_mb ?? app.memoryMb, n.isFinite, n > 0 { ram = String(n) }
+                                }
+                            }
+                        } else { TextField("ID bot_…", text: $identifier).textInputAutocapitalization(.never).autocorrectionDisabled() }
+                        Toggle("Somente leitura", isOn: $readOnly)
+                        Text("Autorize apenas leitura para monitorar. Controle requer permissão de gerenciamento. Não use o token do Discord.").font(.footnote)
+                    }
+                } else if provider == .wispbyte {
+                    Section("Wispbyte") {
+                        Text("A API antiga foi desativada. Acesse o painel oficial para status, console e comandos.")
+                        Link("Abrir painel oficial", destination: URL(string: "https://wispbyte.com/client")!)
+                        Text("Opcional: se já possuir um monitor HTTPS próprio, informe o endpoint e sua chave. Não é necessário instalar nada no servidor para salvar o acesso ao painel.").font(.footnote)
+                        TextField("URL do monitor (opcional)", text: $monitor).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        if !monitor.isEmpty { SecureField("Chave do monitor", text: $token).textInputAutocapitalization(.never).autocorrectionDisabled() }
+                    }
+                } else {
+                    Section("Painel Pterodactyl") {
+                        TextField("https://painel.exemplo.com", text: $panel).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        TextField("ID do servidor", text: $identifier).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        SecureField("Chave da API Client", text: $token).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Toggle("Somente leitura", isOn: $readOnly)
+                        TextField("Comando de reconexão (opcional)", text: $command).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
                 }
-                Section("Reconexão de chamada (opcional)") {
-                    TextField("Comando aceito pelo seu bot", text: $command).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Text("Deixe vazio caso o bot não aceite esse comando pelo console.").font(.footnote).foregroundStyle(Palette.secondary)
+                if provider != .wispbyte || !monitor.isEmpty {
+                    Section("Limites para o gráfico") {
+                        TextField("RAM (MB)", text: $ram).keyboardType(.decimalPad)
+                        TextField("CPU (%)", text: $cpu).keyboardType(.decimalPad)
+                    }
                 }
                 if let error { Section { Text(error).foregroundStyle(Palette.red) } }
                 Section {
-                    Button {
-                        Task { await save() }
-                    } label: {
-                        HStack {
-                            if loading { ProgressView() }
-                            Text(loading ? "Verificando…" : "Testar e adicionar").fontWeight(.semibold)
-                        }.frame(maxWidth: .infinity)
-                    }.disabled(loading || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || token.isEmpty)
+                    Button { Task { await save() } } label: {
+                        HStack { if loading { ProgressView() }; Text(provider == .wispbyte && monitor.isEmpty ? "Salvar acesso ao painel" : "Testar e adicionar").fontWeight(.semibold) }.frame(maxWidth: .infinity)
+                    }.disabled(loading || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (provider != .wispbyte && (identifier.isEmpty || token.isEmpty)) || (provider == .wispbyte && !monitor.isEmpty && token.isEmpty))
                 }
             }
             .navigationTitle("Adicionar bot")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(loading) } }
-            .scrollContentBackground(.hidden)
-            .background(Palette.background)
-            .interactiveDismissDisabled(loading)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { authTask?.cancel(); dismiss() } } }
+            .onChange(of: provider) { _ in token = ""; identifier = ""; apps = []; readOnly = true; error = nil }
+            .onDisappear { authTask?.cancel() }
+            .scrollContentBackground(.hidden).background(Palette.background)
         }.preferredColorScheme(.dark).tint(Palette.blue)
     }
+    @MainActor private func connectFade() {
+        loading = true; error = nil; token = ""; apps = []
+        authTask = Task {
+            defer { loading = false; device = nil }
+            do {
+                let d = try await FadeAPI.beginDevice()
+                try Task.checkCancellation()
+                device = d
+                openURL(d.verification_url)
+                let end = Date().addingTimeInterval(Double(min(900, max(30, d.expires_in ?? 900))))
+                while Date() < end {
+                    try await Task.sleep(nanoseconds: UInt64(min(30, max(5, d.interval ?? 5))) * 1_000_000_000)
+                    let a: FadeAPI.Approval
+                    do { a = try await FadeAPI.poll(d) } catch AppError.badResponse(429) { continue }
+                    switch a.status {
+                    case "approved":
+                        guard let key = a.token else { throw AppError.badData }
+                        token = key; readOnly = a.scope != "manage"
+                        apps = try await FadeAPI.list(key)
+                        return
+                    case "denied", "expired", "used": throw AppError.missingToken
+                    default: break
+                    }
+                }
+                throw AppError.missingToken
+            } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+        }
+    }
+    @MainActor private func listFade() async {
+        loading = true; error = nil; defer { loading = false }
+        do { apps = try await FadeAPI.list(token.trimmingCharacters(in: .whitespacesAndNewlines)); if apps.isEmpty { error = "Nenhum servidor retornado." } }
+        catch { self.error = error.localizedDescription }
+    }
     @MainActor private func save() async {
-        loading = true
-        error = nil
-        defer { loading = false }
+        loading = true; error = nil; defer { loading = false }
         do {
-            let url = try PanelAPI.normalize(panel)
+            let r = Double(ram.replacingOccurrences(of: ",", with: ".")) ?? 0
+            let c = Double(cpu.replacingOccurrences(of: ",", with: ".")) ?? 0
+            guard r.isFinite, r > 0, r < 1e8, c.isFinite, c > 0, c < 1e6 else { throw AppError.invalidLimits }
+            let url: String
+            switch provider {
+            case .fadehost: url = FadeAPI.origin
+            case .wispbyte: url = "https://wispbyte.com/client"
+            case .pterodactyl: url = try PanelAPI.normalize(panel)
+            }
             let id = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard PanelAPI.validID(id) else { throw AppError.invalidID }
-            guard let r = Double(ram.replacingOccurrences(of: ",", with: ".")), r.isFinite, r > 0, r < 1e8,
-                  let c = Double(cpu.replacingOccurrences(of: ",", with: ".")), c.isFinite, c > 0, c < 1e6 else { throw AppError.invalidLimits }
-            let b = Bot(name: name.trimmingCharacters(in: .whitespacesAndNewlines), panel: url,
-                        serverID: id, ramLimit: r, cpuLimit: c,
-                        reconnectCommand: command.trimmingCharacters(in: .whitespacesAndNewlines))
+            if provider != .wispbyte { guard PanelAPI.validID(id) else { throw AppError.invalidID } }
+            let monitorURL = monitor.trimmingCharacters(in: .whitespacesAndNewlines)
+            if provider == .wispbyte && !monitorURL.isEmpty { _ = try MonitorAPI.endpoint(monitorURL) }
+            let b = Bot(name: name.trimmingCharacters(in: .whitespacesAndNewlines), panel: url, serverID: id,
+                        ramLimit: r, cpuLimit: c, reconnectCommand: provider == .pterodactyl ? command : "",
+                        provider: provider, readOnly: provider == .wispbyte || readOnly,
+                        monitorURL: provider == .wispbyte && !monitorURL.isEmpty ? monitorURL : nil)
             try await store.add(b, token: token.trimmingCharacters(in: .whitespacesAndNewlines))
-            token = ""
-            dismiss()
+            token = ""; dismiss()
         } catch { self.error = error.localizedDescription }
     }
 }
 
 struct BotDetail: View {
     @ObservedObject var store: BotStore
-    let bot: Bot
+    let originalBot: Bot
+    init(store: BotStore, bot: Bot) { self.store = store; originalBot = bot }
+    private var bot: Bot { store.bots.first(where: { $0.id == originalBot.id }) ?? originalBot }
+    @State private var showEdit = false
     @Environment(\.dismiss) private var dismiss
     @State private var pending: Power?
     @State private var showConfirm = false
@@ -102,17 +185,23 @@ struct BotDetail: View {
                         if let message = snap.detail { Text(message).font(.caption).foregroundStyle(Palette.secondary) }
                     }.padding(15).panel()
                     UsagePanel(bot: bot, snapshot: snap, showName: false)
+                    if !bot.isDemo {
+                        Button { showEdit = true } label: { Label("Personalizar bot", systemImage: "pencil") }.buttonStyle(.bordered)
+                        if bot.hosting == .wispbyte {
+                            Link(destination: URL(string: "https://wispbyte.com/client")!) { Label("Abrir painel Wispbyte", systemImage: "safari").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(.borderedProminent)
+                        }
+                    }
                     SectionTitle("Controles")
                     HStack(spacing: 8) {
                         ForEach([Power.start, .restart, .stop], id: \.rawValue) { action in
                             ActionTile(label: action.label, symbol: action.symbol, color: action.color) {
                                 pending = action; showConfirm = true
                             }
-                            .disabled(store.busy.contains(bot.id) || (action == .start && snap.state == .running) || (action != .start && snap.state == .offline))
+                            .disabled(!bot.canPower || store.busy.contains(bot.id) || (action == .start && snap.state == .running) || (action != .start && snap.state == .offline))
                         }
-                        ActionTile(label: "Logs", symbol: "doc.text", color: Palette.secondary) { showConsole = true }
+                        ActionTile(label: "Logs", symbol: "doc.text", color: Palette.secondary) { showConsole = true }.disabled(!bot.canConsole)
                     }
-                    if !bot.isDemo && !bot.reconnectCommand.isEmpty {
+                    if !bot.isDemo && bot.hosting == .pterodactyl && bot.canPower && !bot.reconnectCommand.isEmpty {
                         Button { reconnectConfirm = true } label: {
                             Label("Reconectar à chamada", systemImage: "arrow.triangle.2.circlepath")
                                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -129,6 +218,7 @@ struct BotDetail: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } } }
                 .sheet(isPresented: $showConsole) { ConsoleView(bot: bot) }
+                .sheet(isPresented: $showEdit) { PersonalizeView(store: store, bot: bot) }
                 .confirmationDialog("Confirmar ação", isPresented: $showConfirm, titleVisibility: .visible) {
                     if let action = pending { Button(action.label, role: action == .start ? nil : .destructive) { Task { await store.power(bot, action) } } }
                     Button("Cancelar", role: .cancel) {}
@@ -172,7 +262,17 @@ struct BotDetail: View {
         status = "Conectando…"
         task = Task { [weak self] in
             guard let self else { return }
-            do { try await self.run(bot) }
+            do {
+                if bot.hosting == .fadehost {
+                    while !Task.isCancelled {
+                        self.lines = try await FadeAPI.logs(bot)
+                        self.status = "FadeHost • atualização periódica"
+                        try await Task.sleep(nanoseconds: 10_000_000_000)
+                    }
+                } else if bot.hosting == .wispbyte {
+                    self.status = "Use o painel oficial Wispbyte"
+                } else { try await self.run(bot) }
+            }
             catch {
                 guard !Task.isCancelled else { return }
                 self.status = "Console indisponível"
@@ -266,5 +366,67 @@ struct ConsoleView: View {
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } } }
                 .onAppear { feed.start(bot) }.onDisappear { feed.stop() }
         }.preferredColorScheme(.dark).tint(Palette.blue)
+    }
+}
+
+import UIKit
+struct PersonalizeView: View {
+    @ObservedObject var store: BotStore
+    let bot: Bot
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var photo: Data?
+    @State private var showPhoto = false
+    @State private var error: String?
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Nome e foto") {
+                    TextField("Nome do bot", text: $name)
+                    if let photo, let image = UIImage(data: photo) {
+                        Image(uiImage: image).resizable().scaledToFit().frame(height: 100).clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    Button { showPhoto = true } label: { Label("Escolher foto", systemImage: "photo") }
+                    Button("Remover foto", role: .destructive) { photo = nil }
+                    if let error { Text(error).foregroundStyle(Palette.red) }
+                }
+                Button("Salvar") { store.personalize(bot, name: name, photo: photo); dismiss() }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }.navigationTitle("Personalizar")
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } } }
+                .onAppear { name = bot.name; photo = bot.photo }
+                .sheet(isPresented: $showPhoto) {
+                    PhotoLibraryPicker { image in
+                        guard let image, image.size.width > 0, image.size.height > 0 else { return }
+                        let size = CGSize(width: 180, height: 180)
+                        let ratio = max(size.width / image.size.width, size.height / image.size.height)
+                        let scaled = CGSize(width: image.size.width * ratio, height: image.size.height * ratio)
+                        let resized = UIGraphicsImageRenderer(size: size).image { _ in
+                            image.draw(in: CGRect(x: (size.width-scaled.width)/2, y: (size.height-scaled.height)/2, width: scaled.width, height: scaled.height))
+                        }
+                        photo = resized.jpegData(compressionQuality: 0.75)
+                    }
+                }
+        }.preferredColorScheme(.dark)
+    }
+}
+struct PhotoLibraryPicker: UIViewControllerRepresentable {
+    @Environment(\.dismiss) private var dismiss
+    var selected: (UIImage?) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .photoLibrary
+        picker.delegate = context.coordinator
+        return picker
+    }
+    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let parent: PhotoLibraryPicker
+        init(parent: PhotoLibraryPicker) { self.parent = parent }
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            parent.selected(info[.originalImage] as? UIImage); parent.dismiss()
+        }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { parent.dismiss() }
     }
 }
