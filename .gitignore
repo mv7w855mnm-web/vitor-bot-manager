@@ -1,0 +1,7 @@
+build/
+build.log
+Payload/
+*.ipa
+xcuserdata/
+.DS_Store
+*.xcuserstate

@@ -1,0 +1,76 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+		F5B396C155EABD3189F94CAA = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DetailViews.swift"; sourceTree = "<group>"; };
+		8F6FD877BD1448A41D9EE81C = { isa = PBXBuildFile; fileRef = F5B396C155EABD3189F94CAA; };
+		A18F541CA8BEFB642B478D44 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models.swift"; sourceTree = "<group>"; };
+		3281A102B6D2E16897F9BE23 = { isa = PBXBuildFile; fileRef = A18F541CA8BEFB642B478D44; };
+		B32EFC6C0F9E8D1CD81E3C66 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PanelAPI.swift"; sourceTree = "<group>"; };
+		60D5B5F62D4D392CD678AECD = { isa = PBXBuildFile; fileRef = B32EFC6C0F9E8D1CD81E3C66; };
+		EB11F39B48389C20506133FF = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Store.swift"; sourceTree = "<group>"; };
+		45FD21795121B42BD3FE41D6 = { isa = PBXBuildFile; fileRef = EB11F39B48389C20506133FF; };
+		631BBC4914ED89B9EA23F9C0 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VitorBotManager.swift"; sourceTree = "<group>"; };
+		BE72F58DD797233F934749D4 = { isa = PBXBuildFile; fileRef = 631BBC4914ED89B9EA23F9C0; };
+		3685E330EC5277A9DD5661C6 = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AA400DFD4219F700A8EA7668 = { isa = PBXBuildFile; fileRef = 3685E330EC5277A9DD5661C6; };
+		38A007151ABE87CC01A5B6E9 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VitorBotManager.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		69F8D45498D7E20DA99BB780 = { isa = PBXGroup; children = ( F5B396C155EABD3189F94CAA, A18F541CA8BEFB642B478D44, B32EFC6C0F9E8D1CD81E3C66, EB11F39B48389C20506133FF, 631BBC4914ED89B9EA23F9C0, ); path = App; sourceTree = "<group>"; };
+		FBDC4F23F93125BBEEAE800C = { isa = PBXGroup; children = ( 38A007151ABE87CC01A5B6E9, ); name = Products; sourceTree = "<group>"; };
+		DC76E9F0C0006E8F919E0C51 = { isa = PBXGroup; children = ( 69F8D45498D7E20DA99BB780, 3685E330EC5277A9DD5661C6, FBDC4F23F93125BBEEAE800C, ); sourceTree = "<group>"; };
+		BCE16DD0260827ECF338C787 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 8F6FD877BD1448A41D9EE81C, 3281A102B6D2E16897F9BE23, 60D5B5F62D4D392CD678AECD, 45FD21795121B42BD3FE41D6, BE72F58DD797233F934749D4, ); runOnlyForDeploymentPostprocessing = 0; };
+		0189424A5A60FED329FA868E = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( AA400DFD4219F700A8EA7668, ); runOnlyForDeploymentPostprocessing = 0; };
+		7561BFB015D8F536760CB671 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		89E1FD6268CC0F221A2BE178 = { isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Debug; };
+		7082CC0B6FC1282FCEABD07A = { isa = XCBuildConfiguration; buildSettings = {
+        ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+        CODE_SIGN_STYLE = Automatic;
+        CURRENT_PROJECT_VERSION = 1;
+        GENERATE_INFOPLIST_FILE = YES;
+        INFOPLIST_KEY_CFBundleDisplayName = "Bot Manager";
+        INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+        INFOPLIST_KEY_UIRequiresFullScreen = YES;
+        INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+        INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+        IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+        MARKETING_VERSION = 1.0;
+        PRODUCT_BUNDLE_IDENTIFIER = com.vitor.botmanager;
+        PRODUCT_NAME = "$(TARGET_NAME)";
+        SWIFT_VERSION = 5.0;
+        SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+        TARGETED_DEVICE_FAMILY = 1;
+        SUPPORTS_MACCATALYST = NO;
+        SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+        }; name = Debug; };
+		E6DE6C99132752C914FEF632 = { isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Release; };
+		639A7CA24D39909E713B47F7 = { isa = XCBuildConfiguration; buildSettings = {
+        ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+        CODE_SIGN_STYLE = Automatic;
+        CURRENT_PROJECT_VERSION = 1;
+        GENERATE_INFOPLIST_FILE = YES;
+        INFOPLIST_KEY_CFBundleDisplayName = "Bot Manager";
+        INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+        INFOPLIST_KEY_UIRequiresFullScreen = YES;
+        INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+        INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+        IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+        MARKETING_VERSION = 1.0;
+        PRODUCT_BUNDLE_IDENTIFIER = com.vitor.botmanager;
+        PRODUCT_NAME = "$(TARGET_NAME)";
+        SWIFT_VERSION = 5.0;
+        SWIFT_OPTIMIZATION_LEVEL = "-O";
+        TARGETED_DEVICE_FAMILY = 1;
+        SUPPORTS_MACCATALYST = NO;
+        SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+        }; name = Release; };
+		49EA05A46B1A86EA7E413B43 = { isa = XCConfigurationList; buildConfigurations = ( 89E1FD6268CC0F221A2BE178, E6DE6C99132752C914FEF632, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		F497FD0CF9CA1625C4A860DE = { isa = XCConfigurationList; buildConfigurations = ( 7082CC0B6FC1282FCEABD07A, 639A7CA24D39909E713B47F7, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		0E8A3AD980EC179856012B7E = { isa = PBXNativeTarget; buildConfigurationList = F497FD0CF9CA1625C4A860DE; buildPhases = ( BCE16DD0260827ECF338C787, 7561BFB015D8F536760CB671, 0189424A5A60FED329FA868E, ); buildRules = (); dependencies = (); name = VitorBotManager; productName = VitorBotManager; productReference = 38A007151ABE87CC01A5B6E9; productType = "com.apple.product-type.application"; };
+		98F54143AB4E86B28C3AFEE0 = { isa = PBXProject; attributes = { LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; }; buildConfigurationList = 49EA05A46B1A86EA7E413B43; compatibilityVersion = "Xcode 14.0"; developmentRegion = pt; hasScannedForEncodings = 0; knownRegions = (pt, Base); mainGroup = DC76E9F0C0006E8F919E0C51; productRefGroup = FBDC4F23F93125BBEEAE800C; projectDirPath = ""; projectRoot = ""; targets = ( 0E8A3AD980EC179856012B7E, ); };
+ };
+ rootObject = 98F54143AB4E86B28C3AFEE0;
+}
