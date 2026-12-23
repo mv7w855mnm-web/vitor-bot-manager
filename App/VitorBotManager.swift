@@ -1,4 +1,17 @@
 import SwiftUI
+import UIKit
+import UserNotifications
+
+final class NotificationDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
+    }
+}
 
 enum Palette {
     static let background = Color(red: 0.036, green: 0.042, blue: 0.052)
@@ -12,6 +25,7 @@ enum Palette {
 }
 
 @main struct VitorBotManagerApp: App {
+    @UIApplicationDelegateAdaptor(NotificationDelegate.self) private var notificationDelegate
     @StateObject private var store = BotStore()
     var body: some Scene {
         WindowGroup { Dashboard(store: store).preferredColorScheme(.dark) }
